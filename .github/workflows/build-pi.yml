@@ -1,0 +1,53 @@
+name: Build patched moonlight-qt for Pi 4 (Debian bookworm arm64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pi-patch]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: debian:bookworm
+    steps:
+      - name: Install build deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential pkg-config \
+            qmake6 qt6-base-dev qt6-base-private-dev \
+            qt6-declarative-dev qt6-declarative-private-dev \
+            qt6-svg-dev qt6-wayland \
+            qml6-module-qtquick qml6-module-qtquick-controls \
+            qml6-module-qtquick-templates qml6-module-qtquick-layouts \
+            qml6-module-qtqml-workerscript qml6-module-qtquick-window \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libsdl2-dev libsdl2-ttf-dev libopus-dev libssl-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libdrm-dev libudev-dev libpulse-dev wayland-protocols \
+            libwayland-dev libxkbcommon-dev libavahi-client-dev \
+            libdbus-1-dev libgbm-dev
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build
+        run: |
+          qmake6 moonlight-qt.pro CONFIG+=release
+          make -j$(nproc)
+
+      - name: Collect binary
+        run: |
+          mkdir -p out
+          cp app/moonlight out/moonlight-qt
+          strip out/moonlight-qt
+          ls -la out/moonlight-qt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonlight-qt-patched-arm64
+          path: out/moonlight-qt
